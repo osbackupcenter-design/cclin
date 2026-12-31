@@ -1,76 +1,160 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data Tagihan Auto-Expire</title>
-<style>
-  *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,sans-serif;margin:0;padding:20px;background:#f5f6fa;color:#222}
-  h1{font-size:1.4rem;margin:0 0 16px}
-  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-  .bulan-title{font-weight:700;font-size:1.1rem;margin-bottom:8px;color:#1a4b8c}
-  table{width:100%;border-collapse:collapse;font-size:.92rem}
-  th,td{padding:6px 8px;border-bottom:1px solid #eee;text-align:right}
-  th:first-child,td:first-child{text-align:left}
-  th{background:#fafbfc;font-weight:600;color:#555}
-  .subtotal{font-weight:700;background:#f0f4ff}
-  .total{font-size:1.2rem;font-weight:800;color:#0a7d3b;text-align:right}
-  .badge{display:inline-block;background:#e6f4ea;color:#0a7d3b;border-radius:6px;padding:2px 8px;font-size:.75rem;vertical-align:middle}
-  .expired{color:#c0392b;font-weight:600}
-  .empty{text-align:center;color:#0a7d3b;font-weight:600;padding:24px}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Tagihan Auto-Expire</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f6fa;
+      color: #222;
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 16px; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+    }
+    .bulan-title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+      color: #1a4b8c;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #eee;
+      text-align: right;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #fafbfc; font-weight: 600; color: #555; }
+    .subtotal { font-weight: 700; background: #f0f4ff; }
+    .total {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #0a7d3b;
+      text-align: right;
+    }
+    .badge {
+      display: inline-block;
+      background: #e6f4ea;
+      color: #0a7d3b;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: .75rem;
+      vertical-align: middle;
+    }
+    .expired { color: #c0392b; font-weight: 600; }
+    .empty {
+      text-align: center;
+      color: #0a7d3b;
+      font-weight: 600;
+      padding: 24px;
+    }
+  </style>
 </head>
 <body>
-<h1>📊 Data Tagihan <span class="badge" id="status">memuat…</span></h1>
-<div id="app"></div>
+  <h1>📊 Data Tagihan <span class="badge" id="status">memuat…</span></h1>
+  <div id="app"></div>
 
-<script>
-const API = "https://script.google.com/macros/s/AKfycbxMs4U_u_P-Racr9LVAjR21y6EmDh_-yIVTC0ZnHe-B1FBmf3vsQWqNgTe8XVj2VHaUTA/exec";
+  <script>
+    const API = "https://script.google.com/macros/s/AKfycbxMs4U_u_P-Racr9LVAjR21y6EmDh_-yIVTC0ZnHe-B1FBmf3vsQWqNgTe8XVj2VHaUTA/exec";
 
-const fmt = n => n.toLocaleString("id-ID");
+    const fmt = n => n.toLocaleString("id-ID");
 
-async function load() {
-  try {
-    const res = await fetch(API, { cache: "no-store" });
-    const data = await res.json();
-    render(data);
-    document.getElementById("status").textContent = "aktif";
-  } catch (err) {
-    document.getElementById("status").textContent = "gagal memuat";
-    document.getElementById("app").innerHTML =
-      `<div class="card expired">Gagal memuat data: ${err.message}</div>`;
-  }
-}
+    function showError(error) {
+      document.getElementById("status").textContent = "gagal memuat";
 
-function render(data) {
-  const app = document.getElementById("app");
-  let html = "";
+      const message = document.createElement("div");
+      message.className = "card expired";
+      message.textContent = `Gagal memuat data: ${error.message}`;
+      document.getElementById("app").replaceChildren(message);
+    }
 
-  if (!data.bulan || data.bulan.length === 0) {
-    app.innerHTML = `<div class="card empty">✅ Tidak ada data aktif. Semua sudah jatuh tempo.</div>`;
-    return;
-  }
+    function load() {
+      const callback = `tagihanCallback_${Date.now()}`;
+      const script = document.createElement("script");
+      const url = new URL(API);
 
-  data.bulan.forEach(b => {
-    html += `<div class="card">
-      <div class="bulan-title">${b.nama}</div>
-      <table>
-        <thead><tr><th>Tanggal</th><th>Jumlah</th></tr></thead>
-        <tbody>`;
-    b.items.forEach(it => {
-      const label = it.label ? it.label : (it.tanggal || "-");
-      html += `<tr><td>${label}</td><td>${fmt(it.jumlah)}</td></tr>`;
-    });
-    html += `<tr class="subtotal"><td>Subtotal ${b.nama}</td><td>${fmt(b.subtotal)}</td></tr>
-        </tbody></table></div>`;
-  });
+      const timeout = setTimeout(() => {
+        cleanup();
+        showError(new Error("Waktu tunggu API habis"));
+      }, 15000);
 
-  html += `<div class="card total">TOTAL: ${fmt(data.total)}</div>`;
-  app.innerHTML = html;
-}
+      function cleanup() {
+        clearTimeout(timeout);
+        delete window[callback];
+        script.remove();
+      }
 
-load();
-</script>
+      window[callback] = data => {
+        cleanup();
+        try {
+          render(data);
+          document.getElementById("status").textContent = "aktif";
+        } catch (error) {
+          showError(error);
+        }
+      };
+
+      url.searchParams.set("callback", callback);
+      script.src = url.toString();
+      script.onerror = () => {
+        cleanup();
+        showError(new Error("Tidak dapat menghubungi API"));
+      };
+
+      document.head.appendChild(script);
+    }
+
+    function render(data) {
+      const app = document.getElementById("app");
+
+      if (!data.bulan || data.bulan.length === 0) {
+        app.innerHTML =
+          '<div class="card empty">✅ Tidak ada data aktif. Semua sudah jatuh tempo.</div>';
+        return;
+      }
+
+      let html = "";
+
+      data.bulan.forEach(bulan => {
+        html += `
+          <div class="card">
+            <div class="bulan-title">${bulan.nama}</div>
+            <table>
+              <thead>
+                <tr><th>Tanggal</th><th>Jumlah</th></tr>
+              </thead>
+              <tbody>`;
+
+        bulan.items.forEach(item => {
+          const label = item.label ? item.label : (item.tanggal || "-");
+          html += `<tr><td>${label}</td><td>${fmt(item.jumlah)}</td></tr>`;
+        });
+
+        html += `
+                <tr class="subtotal">
+                  <td>Subtotal ${bulan.nama}</td>
+                  <td>${fmt(bulan.subtotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>`;
+      });
+
+      html += `<div class="card total">TOTAL: ${fmt(data.total)}</div>`;
+      app.innerHTML = html;
+    }
+
+    load();
+  </script>
 </body>
 </html>
