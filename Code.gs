@@ -67,7 +67,6 @@ const DATA = [
 
 function doGet(e) {
   const now = new Date();
-
   const active = DATA.filter(d => new Date(d.expiredAt) > now);
 
   const grouped = {};
@@ -78,7 +77,6 @@ function doGet(e) {
   });
 
   const total = active.reduce((s, d) => s + d.jumlah, 0);
-
   const result = {
     generatedAt: now.toISOString(),
     total: total,
@@ -88,6 +86,13 @@ function doGet(e) {
       subtotal: grouped[k].subtotal
     }))
   };
+
+  const callback = e && e.parameter && e.parameter.callback;
+  if (callback && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback)) {
+    return ContentService
+      .createTextOutput(callback + "(" + JSON.stringify(result) + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
 
   return ContentService
     .createTextOutput(JSON.stringify(result))
